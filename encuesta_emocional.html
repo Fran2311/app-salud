@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta de salud emocional | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Encuesta de salud emocional</h1><p id="sub"></p></div>
+
+  <div class="cards">
+    <div class="card"><i class="ic" data-i="smile"></i><small>Último estado reconocido</small><strong id="c-emo" style="font-size:1.1rem">—</strong><em id="c-int"></em></div>
+    <div class="card"><i class="ic" data-i="heart"></i><small>Terapias de apoyo</small><strong id="c-ter" style="font-size:1rem">—</strong></div>
+    <div class="card"><i class="ic" data-i="award"></i><small>Meta de bienestar</small><strong id="c-meta" style="font-size:1rem">—</strong><em id="c-meta-f"></em></div>
+    <div class="card"><i class="ic" data-i="activity"></i><small>Avance con la meta</small><strong id="c-av">—</strong><em>de 5</em></div>
+  </div>
+
+  <section class="panel">
+    <h2>Nueva encuesta de salud emocional</h2>
+    <form id="f" class="col">
+      <div class="grid">
+        <label>Fecha<input type="date" id="fecha" required></label>
+        <label>¿Cómo se siente hoy?
+          <select id="emocion" required><option value="">Seleccione una emoción</option></select>
+        </label>
+        <label>Intensidad (1 = muy poco, 5 = mucho)
+          <select id="intensidad" required>
+            <option value="">Seleccione</option><option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+          </select>
+        </label>
+      </div>
+      <fieldset class="casillas">
+        <legend>Terapias o apoyos que recibe (marque los que correspondan)</legend>
+        <div id="ter"></div>
+      </fieldset>
+      <label>Meta de bienestar para las próximas semanas<input type="text" id="meta" maxlength="255" placeholder="Por ejemplo: caminar 20 minutos después de la escuela"></label>
+      <div class="grid">
+        <label>Minutos diarios para su bienestar<input type="number" id="minutos" min="0" max="600"></label>
+        <label>Fecha para revisar la meta<input type="date" id="fecha_meta"></label>
+        <label>Avance con la meta (1 = poco, 5 = mucho)
+          <select id="avance">
+            <option value="">Sin dato</option><option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+          </select>
+        </label>
+      </div>
+      <fieldset class="casillas">
+        <legend>Cuidado de sí (marque lo que hizo esta semana)</legend>
+        <div id="auto"></div>
+      </fieldset>
+      <label>Reflexión personal<textarea id="ref" rows="3" maxlength="2000" placeholder="¿Qué pasó que influyó en cómo se siente?"></textarea></label>
+      <div class="acciones"><button type="submit">Guardar encuesta</button></div>
+    </form>
+    <p id="msg" class="msg"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Encuestas guardadas</h2>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('encemo'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+  const msg = $('#msg');
+  const dato = v => (v === null || v === undefined || v === '') ? '—' : v;
+  const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+  const hoyTxt = hoy.toISOString().slice(0, 10);
+  $('#fecha').value = $('#fecha').max = hoyTxt;
+  $('#fecha_meta').min = hoyTxt;
+
+  const casillas = (lista, nombre) => lista.map(o =>
+    `<label class="casilla"><input type="checkbox" name="${nombre}" value="${esc(o)}"> ${esc(o)}</label>`).join('');
+
+  async function cargar() {
+    const d = await leer('emocional', { id_nino: ctx.id });
+    $('#emocion').innerHTML = '<option value="">Seleccione una emoción</option>' +
+      d.emociones.map(e => `<option value="${e.id_emocion}">${esc(e.nombre)}</option>`).join('');
+    $('#ter').innerHTML = casillas(d.terapias, 'ter');
+    $('#auto').innerHTML = casillas(d.autocuidado, 'auto');
+
+    const u = d.registros[0];
+    $('#c-emo').textContent = u ? u.emocion : '—';
+    $('#c-int').textContent = u ? `Intensidad ${u.intensidad} de 5` : '';
+    $('#c-ter').textContent = u && u.terapias_apoyo ? u.terapias_apoyo : (u ? 'Sin terapias' : '—');
+    $('#c-meta').textContent = dato(u && u.meta_bienestar);
+    $('#c-meta-f').textContent = u && u.fecha_meta ? `Revisar el ${fechaCorta(u.fecha_meta)}` : '';
+    $('#c-av').textContent = dato(u && u.avance);
+
+    $('#tabla').innerHTML = d.registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Emoción</th><th>Intensidad</th><th>Meta</th><th>Avance</th><th></th></tr></thead><tbody>
+      ${d.registros.map(r => `<tr>
+        <td>${fechaCorta(r.fecha)}</td>
+        <td><strong>${esc(r.emocion)}</strong></td>
+        <td>${r.intensidad} de 5</td>
+        <td>${esc(r.meta_bienestar || '—')}</td>
+        <td>${dato(r.avance)}</td>
+        <td><button class="peligro" data-id="${r.id_encuesta_emocional}" type="button">Eliminar</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Todavía no hay encuestas guardadas.</p>';
+  }
+
+  $('#tabla').addEventListener('click', async e => {
+    const b = e.target.closest('[data-id]'); if (!b || !confirm('¿Eliminar esta encuesta?')) return;
+    await api('emocional_eliminar', { id: Number(b.dataset.id) }); cargar();
+  });
+
+  $('#f').addEventListener('submit', async e => {
+    e.preventDefault();
+    const marcadas = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(c => c.value);
+    try {
+      await api('emocional_guardar', {
+        fecha: $('#fecha').value, id_nino: ctx.id,
+        id_emocion: $('#emocion').value, intensidad: $('#intensidad').value,
+        terapias_apoyo: marcadas('ter'), meta_bienestar: $('#meta').value,
+        minutos_bienestar: $('#minutos').value, fecha_meta: $('#fecha_meta').value,
+        avance: $('#avance').value, autocuidado: marcadas('auto'), reflexion: $('#ref').value,
+      });
+      aviso(msg, 'Encuesta guardada.');
+      e.target.reset(); $('#fecha').value = hoyTxt;
+      cargar();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+
+  cargar();
+})();
+</script>
+</body>
+</html>

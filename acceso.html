@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceder | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="login" style="max-width:none;padding:0">
+  <section class="login-hero">
+    <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>
+    <a class="marca" href="acceso.html"><b data-i="heartpulse"></b><div>Bienestar<span style="color:#FACC15">+</span></div></a>
+    <h1>La salud de tus niños,<br><em>siempre contigo.</em></h1>
+    <p>Registra crecimiento, actividad física y bienestar emocional en un solo lugar, de forma simple y segura.</p>
+    <div class="pilares"><span><i data-i="ruler"></i>Crecimiento</span><span><i data-i="activity"></i>Actividad</span><span><i data-i="smile"></i>Emociones</span></div>
+  </section>
+
+  <section class="login-form">
+    <div class="acceso">
+      <h2>Te damos la bienvenida</h2>
+      <p class="sub">Seguimiento de salud física y emocional de niños</p>
+
+      <div class="pestanas">
+        <button type="button" id="t-login" class="activo">Iniciar sesión</button>
+        <button type="button" id="t-registro">Crear cuenta</button>
+      </div>
+
+      <form id="f-login" class="panel col">
+        <label>Correo electrónico<input type="email" id="l-correo" autocomplete="email" required></label>
+        <label>Contraseña<input type="password" id="l-clave" autocomplete="current-password" required></label>
+        <button type="submit">Entrar</button>
+      </form>
+
+      <form id="f-registro" class="panel col" hidden>
+        <label>Nombre del tutor<input type="text" id="r-nombre" maxlength="100" autocomplete="name" required></label>
+        <label>Correo electrónico<input type="email" id="r-correo" autocomplete="email" required></label>
+        <label>Contraseña (mínimo 8 caracteres)<input type="password" id="r-clave" minlength="8" autocomplete="new-password" required></label>
+        <button type="submit">Crear cuenta</button>
+      </form>
+
+      <p id="msg" class="msg"></p>
+      <p class="aviso">Cada cuenta puede guardar la información y el historial de varios niños.</p>
+    </div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  try { const { usuario } = await leer('sesion'); if (usuario) location.href = 'index.html'; } catch (e) {}
+})();
+
+const fl = $('#f-login'), fr = $('#f-registro'), msg = $('#msg');
+function pestana(login) {
+  fl.hidden = !login; fr.hidden = login;
+  $('#t-login').classList.toggle('activo', login);
+  $('#t-registro').classList.toggle('activo', !login);
+  aviso(msg, '');
+}
+$('#t-login').onclick = () => pestana(true);
+$('#t-registro').onclick = () => pestana(false);
+
+fl.addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('login', { correo: $('#l-correo').value, contrasena: $('#l-clave').value });
+    location.href = 'index.html';
+  } catch (err) { aviso(msg, err.message, 'err'); }
+});
+fr.addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('registro', { nombre: $('#r-nombre').value, correo: $('#r-correo').value, contrasena: $('#r-clave').value });
+    location.href = 'index.html';
+  } catch (err) { aviso(msg, err.message, 'err'); }
+});
+</script>
+</body>
+</html>

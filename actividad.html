@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actividad física | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Actividad física</h1><p id="sub"></p></div>
+
+  <div class="cards">
+    <div class="card"><i class="ic" data-i="timer"></i><small>Últimos 7 días</small><strong id="c-sem">0</strong><em>minutos</em></div>
+    <div class="card"><i class="ic" data-i="award"></i><small>Sesiones registradas</small><strong id="c-ses">0</strong><em>en total</em></div>
+  </div>
+
+  <section class="panel">
+    <h2>Registrar actividad</h2>
+    <form id="f" class="grid">
+      <label>Actividad<select id="tipo" required></select></label>
+      <label>Fecha<input type="date" id="fecha" required></label>
+      <label>Minutos<input type="number" id="min" min="1" max="600" required></label>
+      <button type="submit">Registrar actividad</button>
+    </form>
+    <p id="msg" class="msg"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Historial de actividad</h2>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('actividad'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+  const msg = $('#msg');
+  const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+  $('#fecha').value = $('#fecha').max = hoy.toISOString().slice(0, 10);
+
+  async function cargar() {
+    const d = await leer('actividad', { id_nino: ctx.id });
+    $('#tipo').innerHTML = d.tipos.map(t => `<option value="${t.id_tipo_actividad}">${esc(t.nombre)}</option>`).join('');
+    $('#c-sem').textContent = d.minutos_semana;
+    $('#c-ses').textContent = d.registros.length;
+    $('#tabla').innerHTML = d.registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Actividad</th><th>Duración</th><th></th></tr></thead><tbody>
+      ${d.registros.map(r => `<tr><td>${fechaCorta(r.fecha)}</td><td>${esc(r.tipo)}</td><td>${r.minutos} min</td>
+        <td><button class="peligro" data-id="${r.id_actividad}" type="button">Eliminar</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Sin actividades registradas.</p>';
+  }
+  $('#tabla').addEventListener('click', async e => {
+    const b = e.target.closest('[data-id]'); if (!b || !confirm('¿Eliminar esta actividad?')) return;
+    await api('actividad_eliminar', { id: Number(b.dataset.id) }); cargar();
+  });
+  $('#f').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      await api('actividad_guardar', { id_nino: ctx.id, id_tipo_actividad: $('#tipo').value, fecha: $('#fecha').value, minutos: $('#min').value });
+      aviso(msg, 'Actividad registrada.'); $('#min').value = ''; cargar();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+  cargar();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta de salud física | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Encuesta de salud física</h1><p id="sub"></p></div>
+
+  <div class="cards">
+    <div class="card"><i class="ic" data-i="heart"></i><small>Ritmo cardiaco en reposo</small><strong id="c-fc">—</strong><em>lpm</em></div>
+    <div class="card"><i class="ic" data-i="flame"></i><small>Temperatura</small><strong id="c-temp">—</strong><em>°C</em></div>
+    <div class="card"><i class="ic" data-i="timer"></i><small>Horas de sueño</small><strong id="c-sueno">—</strong><em>por noche</em></div>
+    <div class="card"><i class="ic" data-i="activity"></i><small>Práctica de deporte</small><strong id="c-dep" style="font-size:1.1rem">—</strong><em id="c-dep-d"></em></div>
+  </div>
+
+  <section class="panel">
+    <h2>Nueva encuesta de salud física</h2>
+    <form id="f" class="col">
+      <div class="grid">
+        <label>Fecha<input type="date" id="fecha" required></label>
+        <label>Ritmo cardiaco en reposo (lpm)<input type="number" id="fc" min="40" max="220"></label>
+        <label>Temperatura (°C)<input type="number" id="temp" step="0.1" min="34" max="42"></label>
+      </div>
+      <fieldset class="casillas">
+        <legend>Enfermedades crónicas (marque las que tenga)</legend>
+        <div id="enf"></div>
+      </fieldset>
+      <div class="grid">
+        <label>¿Practica algún deporte?
+          <select id="practica"><option value="0">No</option><option value="1">Sí</option></select>
+        </label>
+        <label>Deporte principal<select id="deporte" disabled></select></label>
+        <label>Días por semana que lo practica<input type="number" id="dias" min="1" max="7" disabled></label>
+      </div>
+      <div class="grid">
+        <label>Horas de sueño por noche<input type="number" id="sueno" step="0.5" min="0" max="24"></label>
+        <label>Litros de agua al día<input type="number" id="agua" step="0.1" min="0" max="10"></label>
+        <label>Porciones de frutas o verduras al día<input type="number" id="frutas" min="0" max="15"></label>
+      </div>
+      <label>Horas de pantalla al día<input type="number" id="pantalla" step="0.5" min="0" max="24"></label>
+      <label>Observaciones<textarea id="obs" rows="3" maxlength="2000"></textarea></label>
+      <div class="acciones"><button type="submit">Guardar encuesta</button></div>
+    </form>
+    <p id="msg" class="msg"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Encuestas guardadas</h2>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('encfisica'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+  const msg = $('#msg');
+  const dato = v => (v === null || v === undefined || v === '') ? '—' : v;
+  const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+  const hoyTxt = hoy.toISOString().slice(0, 10);
+  $('#fecha').value = $('#fecha').max = hoyTxt;
+
+  // Solo se llenan los datos del deporte si el niño practica uno.
+  const ponerDeporte = () => {
+    const si = $('#practica').value === '1';
+    $('#deporte').disabled = !si; $('#dias').disabled = !si;
+  };
+  $('#practica').addEventListener('change', ponerDeporte);
+
+  async function cargar() {
+    const d = await leer('fisica', { id_nino: ctx.id });
+    $('#enf').innerHTML = d.opciones.map(o =>
+      `<label class="casilla"><input type="checkbox" name="enf" value="${esc(o)}"> ${esc(o)}</label>`).join('');
+    $('#deporte').innerHTML = '<option value="">Elija un deporte</option>' +
+      d.tipos.map(t => `<option value="${t.id_tipo_actividad}">${esc(t.nombre)}</option>`).join('');
+
+    const u = d.registros[0];
+    $('#c-fc').textContent = dato(u && u.ritmo_cardiaco_reposo);
+    $('#c-temp').textContent = dato(u && u.temperatura_c);
+    $('#c-sueno').textContent = dato(u && u.horas_sueno);
+    if (u && Number(u.practica_deporte)) {
+      $('#c-dep').textContent = u.deporte || 'Sí practica';
+      $('#c-dep-d').textContent = u.dias_deporte_semana ? `${u.dias_deporte_semana} días por semana` : '';
+    } else {
+      $('#c-dep').textContent = u ? 'No practica' : '—';
+      $('#c-dep-d').textContent = '';
+    }
+
+    $('#tabla').innerHTML = d.registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Temperatura</th><th>Ritmo reposo</th><th>Sueño</th><th>Deporte</th><th>Enfermedades</th><th></th></tr></thead><tbody>
+      ${d.registros.map(r => `<tr>
+        <td>${fechaCorta(r.fecha)}</td>
+        <td>${dato(r.temperatura_c)} °C</td>
+        <td>${dato(r.ritmo_cardiaco_reposo)} lpm</td>
+        <td>${dato(r.horas_sueno)} h</td>
+        <td>${Number(r.practica_deporte) ? esc(r.deporte || 'Sí') : 'No'}</td>
+        <td>${esc(r.enfermedades_cronicas || 'Ninguna')}</td>
+        <td><button class="peligro" data-id="${r.id_encuesta_fisica}" type="button">Eliminar</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Todavía no hay encuestas guardadas.</p>';
+  }
+
+  $('#tabla').addEventListener('click', async e => {
+    const b = e.target.closest('[data-id]'); if (!b || !confirm('¿Eliminar esta encuesta?')) return;
+    await api('fisica_eliminar', { id: Number(b.dataset.id) }); cargar();
+  });
+
+  $('#f').addEventListener('submit', async e => {
+    e.preventDefault();
+    const enf = [...document.querySelectorAll('input[name="enf"]:checked')].map(c => c.value);
+    try {
+      await api('fisica_guardar', {
+        id_nino: ctx.id, fecha: $('#fecha').value,
+        ritmo_cardiaco_reposo: $('#fc').value, temperatura_c: $('#temp').value,
+        enfermedades_cronicas: enf,
+        practica_deporte: $('#practica').value === '1' ? 1 : 0,
+        deporte_principal: $('#deporte').value, dias_deporte_semana: $('#dias').value,
+        horas_sueno: $('#sueno').value, litros_agua: $('#agua').value,
+        porciones_frutas_verduras: $('#frutas').value, horas_pantalla: $('#pantalla').value,
+        observaciones: $('#obs').value,
+      });
+      aviso(msg, 'Encuesta guardada.');
+      e.target.reset(); ponerDeporte(); $('#fecha').value = hoyTxt;
+      cargar();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+
+  ponerDeporte();
+  cargar();
+})();
+</script>
+</body>
+</html>

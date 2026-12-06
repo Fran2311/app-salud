@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salud emocional | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Salud emocional</h1><p id="sub"></p></div>
+
+  <div class="dos">
+    <section class="panel">
+      <h2>¿Cómo se siente hoy?</h2>
+      <div class="chips" id="chips"></div>
+      <label>Reflexión personal
+        <textarea id="nota" rows="3" maxlength="2000" placeholder="¿Qué pasó hoy que influyó en cómo se siente?"></textarea>
+      </label>
+      <div class="acciones" style="margin-top:14px"><button type="button" id="b-animo">Guardar estado de ánimo</button></div>
+      <p id="msg" class="msg"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Hábitos saludables de hoy</h2>
+      <div class="barra"><div id="progreso"></div></div>
+      <p class="progreso-txt" id="prog-txt"></p>
+      <ul class="checks" id="checks"></ul>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:20px">
+    <h2>Historial emocional</h2>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('animo'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+  const msg = $('#msg');
+  let emocion = 0;
+
+  async function cargarAnimo() {
+    const d = await leer('animo', { id_nino: ctx.id });
+    $('#chips').innerHTML = d.emociones.map(e =>
+      `<button type="button" data-e="${e.id_emocion}" class="${e.id_emocion === emocion ? 'activo' : ''}"><span class="em">${ico(ICONO_EMOCION[e.nombre] || 'smile')}</span>${esc(e.nombre)}</button>`).join('');
+    $('#tabla').innerHTML = d.registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Emoción</th><th>Reflexión</th><th></th></tr></thead><tbody>
+      ${d.registros.map(r => `<tr><td>${fechaHora(r.fecha_registro)}</td><td><strong>${esc(r.emocion)}</strong></td>
+        <td>${esc(r.nota || '')}</td>
+        <td><button class="peligro" data-id="${r.id_estado}" type="button">Eliminar</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Sin registros emocionales.</p>';
+  }
+  $('#chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-e]'); if (!b) return;
+    emocion = Number(b.dataset.e);
+    document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('activo', x === b));
+  });
+  $('#tabla').addEventListener('click', async e => {
+    const b = e.target.closest('[data-id]'); if (!b || !confirm('¿Eliminar este registro?')) return;
+    await api('animo_eliminar', { id: Number(b.dataset.id) }); cargarAnimo();
+  });
+  $('#b-animo').addEventListener('click', async () => {
+    if (!emocion) return aviso(msg, 'Seleccione primero una emoción.', 'err');
+    try {
+      await api('animo_guardar', { id_nino: ctx.id, id_emocion: emocion, nota: $('#nota').value });
+      aviso(msg, 'Estado de ánimo guardado.'); $('#nota').value = ''; emocion = 0; cargarAnimo();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+
+  // Hábitos
+  function progreso() {
+    const cs = [...document.querySelectorAll('#checks input')];
+    const n = cs.filter(c => c.checked).length;
+    $('#progreso').style.width = (cs.length ? n / cs.length * 100 : 0) + '%';
+    $('#prog-txt').textContent = `${n} de ${cs.length} completados`;
+  }
+  async function cargarHabitos() {
+    const { habitos } = await leer('habitos', { id_nino: ctx.id });
+    $('#checks').innerHTML = habitos.map(h => `<li><label>
+      <input type="checkbox" data-h="${h.id_habito}" ${Number(h.completado) ? 'checked' : ''}> ${esc(h.nombre)}</label></li>`).join('');
+    progreso();
+  }
+  $('#checks').addEventListener('change', async e => {
+    const c = e.target.closest('[data-h]'); if (!c) return;
+    progreso();
+    try { await api('habito_marcar', { id_nino: ctx.id, id_habito: Number(c.dataset.h), completado: c.checked }); }
+    catch (err) { c.checked = !c.checked; progreso(); aviso(msg, err.message, 'err'); }
+  });
+  cargarAnimo(); cargarHabitos();
+})();
+</script>
+</body>
+</html>

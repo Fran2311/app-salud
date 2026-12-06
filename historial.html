@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historial | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Historial de salud</h1><p id="sub"></p></div>
+
+  <div class="cards">
+    <div class="card"><i class="ic" data-i="gauge"></i><small>Último IMC</small><strong id="r-imc">—</strong><em id="r-peso"></em></div>
+    <div class="card"><i class="ic" data-i="activity"></i><small>Actividad, 7 días</small><strong id="r-min">0</strong><em>minutos</em></div>
+    <div class="card"><i class="ic" data-i="smile"></i><small>Último estado de ánimo</small><strong id="r-animo" style="font-size:1.3rem">—</strong></div>
+    <div class="card"><i class="ic" data-i="star"></i><small>Hábitos de hoy</small><strong id="r-hab">0</strong><em id="r-hab-t"></em></div>
+  </div>
+
+  <section class="panel">
+    <div class="acciones" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0">Línea de tiempo física y emocional</h2>
+      <label style="flex-direction:row;align-items:center;gap:8px">Mostrar
+        <select id="filtro">
+          <option value="">Todo</option>
+          <option>Signos vitales</option>
+          <option>Actividad física</option>
+          <option>Estado emocional</option>
+          <option>Hábitos</option>
+        </select>
+      </label>
+    </div>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('historial'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+
+  const r = await leer('resumen', { id_nino: ctx.id });
+  $('#r-imc').textContent = r.imc ?? '—';
+  $('#r-peso').textContent = r.peso ? `Peso ${r.peso} kg` : '';
+  $('#r-min').textContent = r.minutos;
+  $('#r-animo').textContent = r.animo ?? '—';
+  $('#r-hab').textContent = `${r.habitos}/${r.total_habitos}`;
+  $('#r-hab-t').textContent = 'completados';
+
+  const clase = { 'Signos vitales': 'fis', 'Actividad física': 'fis', 'Estado emocional': 'emo', 'Hábitos': 'hab' };
+  async function cargar() {
+    const { registros } = await leer('historial', { id_nino: ctx.id, tipo: $('#filtro').value });
+    $('#tabla').innerHTML = registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th></tr></thead><tbody>
+      ${registros.map(x => `<tr><td style="white-space:nowrap">${fechaCorta(x.fecha)}</td>
+        <td><span class="etiqueta ${clase[x.tipo] || ''}">${esc(x.tipo)}</span></td><td>${esc(x.detalle)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Aún no hay registros para mostrar.</p>';
+  }
+  $('#filtro').addEventListener('change', cargar);
+  cargar();
+})();
+</script>
+</body>
+</html>

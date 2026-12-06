@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inicio | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="bento">
+
+    <!-- Actividad física diaria -->
+    <article class="b naranja deco s5">
+      <h3><span class="chip-i" data-i="flame"></span>Actividad física de hoy</h3>
+      <p class="lema" id="a-lema">Meta diaria: 60 minutos activos</p>
+      <div class="anillo-w">
+        <div class="anillo">
+          <svg viewBox="0 0 120 120"><circle class="pista" cx="60" cy="60" r="54"/><circle class="valor" id="a-anillo" cx="60" cy="60" r="54"/></svg>
+          <div class="centro"><strong id="a-hoy">0</strong><small>min hoy</small></div>
+        </div>
+        <div class="mini-stats">
+          <div><small>Últimos 7 días</small><strong id="a-sem">0 min</strong></div>
+          <div><small>Sesiones totales</small><strong id="a-ses">0</strong></div>
+        </div>
+      </div>
+      <a class="btn-claro" href="actividad.html">Registrar actividad <i data-i="arrow"></i></a>
+    </article>
+
+    <!-- Control de salud -->
+    <article class="b teal deco s7">
+      <h3><span class="chip-i" data-i="ruler"></span>Control de salud infantil</h3>
+      <p class="lema" id="s-lema">Crecimiento más reciente</p>
+      <div class="trio">
+        <div><small>Peso</small><strong id="s-peso">—</strong><em>kg</em></div>
+        <div><small>Estatura</small><strong id="s-est">—</strong><em>cm</em></div>
+        <div><small>IMC</small><strong id="s-imc">—</strong></div>
+      </div>
+      <a class="btn-claro" href="vitales.html">Nuevo registro <i data-i="arrow"></i></a>
+    </article>
+
+    <!-- Signos vitales -->
+    <article class="b s5">
+      <h3><span class="chip-i" data-i="heartpulse"></span>Signos vitales</h3>
+      <p class="lema" id="v-lema">Último registro</p>
+      <div class="signo fc"><span class="chip-i" data-i="heart"></span>
+        <div><small>Frecuencia cardiaca</small><strong id="v-fc">—</strong></div><span class="estado nd" id="v-fc-e">Sin datos</span></div>
+      <div class="signo pa"><span class="chip-i" data-i="gauge"></span>
+        <div><small>Presión arterial</small><strong id="v-pa">—</strong></div><span class="estado nd" id="v-pa-e">Sin datos</span></div>
+      <p class="nota-pie">Valores orientativos según la edad. Ante cualquier duda, consulte al pediatra.</p>
+    </article>
+
+    <!-- Estado de ánimo -->
+    <article class="b s7">
+      <h3><span class="chip-i" data-i="smile"></span>¿Cómo se siente hoy?</h3>
+      <p class="lema" id="m-lema">Toque una opción para registrar su estado de ánimo.</p>
+      <div class="animos" id="animos"></div>
+      <p class="msg" id="m-msg"></p>
+    </article>
+
+    <!-- Accesos rápidos -->
+    <article class="b s5">
+      <h3><span class="chip-i" data-i="zap"></span>Accesos rápidos</h3>
+      <p class="lema">Vaya directo a lo que necesita.</p>
+      <div class="accesos">
+        <a href="vitales.html"><span class="chip-i" data-i="heartpulse"></span>Registrar signos</a>
+        <a href="actividad.html"><span class="chip-i" data-i="activity"></span>Registrar actividad</a>
+        <a href="animo.html"><span class="chip-i" data-i="leaf"></span>Hábitos de hoy</a>
+        <a href="historial.html"><span class="chip-i" data-i="book"></span>Ver historial</a>
+      </div>
+    </article>
+
+    <!-- Recomendaciones -->
+    <article class="b s7">
+      <h3><span class="chip-i" data-i="star"></span>Ejercicios divertidos para su edad</h3>
+      <p class="lema" id="r-lema">Ideas para moverse jugando.</p>
+      <div id="recos"></div>
+    </article>
+
+  </div>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('inicio'); if (!ctx) return;
+  const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+  const hoyTxt = hoy.toISOString().slice(0, 10), META = 60, edad = Number(ctx.nino.edad) || 0;
+
+  const [vit, act, ani] = await Promise.all([
+    leer('vitales', { id_nino: ctx.id }), leer('actividad', { id_nino: ctx.id }), leer('animo', { id_nino: ctx.id })]);
+
+  // Actividad
+  const minHoy = act.registros.filter(r => String(r.fecha).slice(0, 10) === hoyTxt).reduce((s, r) => s + Number(r.minutos), 0);
+  const pct = Math.min(minHoy / META, 1);
+  $('#a-hoy').textContent = minHoy;
+  $('#a-sem').textContent = `${act.minutos_semana} min`;
+  $('#a-ses').textContent = act.registros.length;
+  $('#a-lema').textContent = minHoy >= META ? '¡Meta cumplida! Gran trabajo de hoy.' : `Meta diaria: ${META} min · faltan ${META - minHoy}`;
+  setTimeout(() => $('#a-anillo').style.strokeDashoffset = 339.3 * (1 - pct), 250);
+
+  // Salud
+  const u = vit.registros[0];
+  if (u) {
+    $('#s-peso').textContent = u.peso_kg; $('#s-est').textContent = u.estatura_cm; $('#s-imc').textContent = u.imc;
+    $('#s-lema').textContent = `${ctx.nino.nombre} · registro del ${fechaCorta(u.fecha_registro)}`;
+    $('#v-lema').textContent = `Registro del ${fechaCorta(u.fecha_registro)}`;
+    const fc = Number(u.frecuencia_cardiaca), s = Number(u.presion_sistolica), d = Number(u.presion_diastolica);
+    const [fmin, fmax] = edad < 6 ? [80, 120] : edad <= 12 ? [70, 110] : [60, 100];
+    const fok = fc >= fmin && fc <= fmax, pok = s < 120 && d < 80 && s >= 70;
+    $('#v-fc').innerHTML = `${fc}<em>lpm</em>`; $('#v-pa').innerHTML = `${s}/${d}<em>mmHg</em>`;
+    const marca = (id, ok) => { const e = $(id); e.textContent = ok ? 'Normal' : 'Revisar'; e.className = 'estado' + (ok ? '' : ' rev'); };
+    marca('#v-fc-e', fok); marca('#v-pa-e', pok);
+  } else { $('#s-lema').textContent = 'Aún no hay registros. Agregue el primero.'; }
+
+  // Estado de ánimo
+  $('#animos').innerHTML = ani.emociones.map(e =>
+    `<button type="button" data-e="${e.id_emocion}">${ico(ICONO_EMOCION[e.nombre] || 'smile')}${esc(e.nombre)}</button>`).join('');
+  const ult = ani.registros[0];
+  if (ult) $('#m-lema').textContent = `Último registro: ${ult.emocion} · ${fechaHora(ult.fecha_registro)}`;
+  $('#animos').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-e]'); if (!b) return;
+    document.querySelectorAll('#animos button').forEach(x => x.classList.toggle('activo', x === b));
+    try { await api('animo_guardar', { id_nino: ctx.id, id_emocion: Number(b.dataset.e), nota: '' });
+      aviso($('#m-msg'), 'Estado de ánimo guardado.'); $('#m-lema').textContent = `Último registro: ${b.textContent.trim()} · ahora`;
+    } catch (err) { aviso($('#m-msg'), err.message, 'err'); }
+  });
+
+  // Recomendaciones por edad
+  const R = edad <= 5 ? ['Carrera de animales|10 min|activity|Imita saltos de rana y pasos de oso.', 'Baile de globos|10 min|star|Mantén el globo en el aire sin tocar el suelo.', 'Circuito de cojines|15 min|flame|Gatear, saltar y trepar con almohadas.']
+    : edad <= 9 ? ['Pistas con cuerda|15 min|zap|Saltar la cuerda y salto de ligas.', 'Cacería del tesoro|20 min|star|Busca pistas al aire libre.', 'Paseo en bicicleta|30 min|activity|Rutas seguras en el parque.']
+    : ['Reto de coordinación|20 min|zap|Circuito de saltos, sentadillas y estiramientos.', 'Trote en equipo|25 min|activity|Intervalos suaves con amigos.', 'Juegos de pelota|30 min|flame|Fútbol, voleibol o básquetbol.'];
+  $('#r-lema').textContent = `Ideas para ${ctx.nino.nombre} (${edad} años)`;
+  $('#recos').innerHTML = R.map(t => { const [n, m, i, d] = t.split('|');
+    return `<div class="reco"><span class="chip-i">${ico(i)}</span><div><strong>${n}</strong><span>${d}</span></div><em>${m}</em></div>`; }).join('');
+})();
+</script>
+</body>
+</html>

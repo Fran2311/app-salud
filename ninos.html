@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niños | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Niños</h1><p>Información de cada niño de su cuenta. Seleccione uno en el menú superior para ver su salud.</p></div>
+
+  <div class="dos">
+    <section class="panel">
+      <h2 id="f-titulo">Registrar niño</h2>
+      <form id="f-nino" class="col">
+        <input type="hidden" id="id_nino">
+        <label>Nombre completo<input type="text" id="nombre" maxlength="100" required></label>
+        <div class="grid">
+          <label>Fecha de nacimiento<input type="date" id="nac" required></label>
+          <label>Sexo
+            <select id="sexo" required><option value="">Seleccionar</option><option value="F">Femenino</option><option value="M">Masculino</option></select>
+          </label>
+        </div>
+        <label>Alergias<input type="text" id="alergias" maxlength="255" placeholder="Ninguna conocida"></label>
+        <label>Observaciones<textarea id="obs" rows="3" maxlength="2000"></textarea></label>
+        <div class="acciones">
+          <button type="submit" id="b-guardar">Guardar niño</button>
+          <button type="button" class="mini" id="b-cancelar" hidden>Cancelar edición</button>
+        </div>
+      </form>
+      <p id="msg" class="msg"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Niños registrados</h2>
+      <div id="lista"></div>
+    </section>
+  </div>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('ninos', { requiereNino: false });
+  if (!ctx) return;
+  const msg = $('#msg');
+  $('#nac').max = new Date().toISOString().slice(0, 10);
+
+  const limpiar = () => {
+    $('#f-nino').reset(); $('#id_nino').value = '';
+    $('#f-titulo').textContent = 'Registrar niño';
+    $('#b-guardar').textContent = 'Guardar niño';
+    $('#b-cancelar').hidden = true;
+  };
+  $('#b-cancelar').onclick = () => { limpiar(); aviso(msg, ''); };
+
+  function pintar() {
+    $('#lista').innerHTML = ctx.ninos.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Nombre</th><th>Edad</th><th>Sexo</th><th>Último IMC</th><th></th></tr></thead><tbody>
+      ${ctx.ninos.map(n => `<tr>
+        <td><strong>${esc(n.nombre)}</strong>${n.alergias ? `<br><small style="color:var(--suave)">Alergias: ${esc(n.alergias)}</small>` : ''}</td>
+        <td>${n.edad} años</td>
+        <td>${n.sexo === 'F' ? 'Femenino' : 'Masculino'}</td>
+        <td>${n.ultimo_imc ?? '—'}</td>
+        <td><div class="acciones">
+          <button class="mini" data-ed="${n.id_nino}" type="button">Editar</button>
+          <button class="peligro" data-el="${n.id_nino}" type="button">Eliminar</button>
+        </div></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Todavía no hay niños registrados.</p>';
+  }
+  pintar();
+
+  $('#lista').addEventListener('click', async e => {
+    const ed = e.target.closest('[data-ed]'), el = e.target.closest('[data-el]');
+    if (ed) {
+      const n = ctx.ninos.find(x => x.id_nino === Number(ed.dataset.ed));
+      $('#id_nino').value = n.id_nino; $('#nombre').value = n.nombre; $('#nac').value = n.fecha_nacimiento;
+      $('#sexo').value = n.sexo; $('#alergias').value = n.alergias || ''; $('#obs').value = n.observaciones || '';
+      $('#f-titulo').textContent = 'Editar niño'; $('#b-guardar').textContent = 'Guardar cambios';
+      $('#b-cancelar').hidden = false; $('#nombre').focus();
+    }
+    if (el) {
+      const n = ctx.ninos.find(x => x.id_nino === Number(el.dataset.el));
+      if (!confirm(`¿Eliminar a ${n.nombre}? Se borrará todo su historial de salud.`)) return;
+      try { await api('nino_eliminar', { id_nino: n.id_nino }); location.reload(); }
+      catch (err) { aviso(msg, err.message, 'err'); }
+    }
+  });
+
+  $('#f-nino').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const r = await api('nino_guardar', {
+        id_nino: $('#id_nino').value, nombre: $('#nombre').value, fecha_nacimiento: $('#nac').value,
+        sexo: $('#sexo').value, alergias: $('#alergias').value, observaciones: $('#obs').value,
+      });
+      if (!localStorage.getItem('nino_activo') || !ctx.ninos.length) localStorage.setItem('nino_activo', r.id_nino);
+      location.reload();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+})();
+</script>
+</body>
+</html>

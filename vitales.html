@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signos vitales | Bienestar+</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <div class="titulo"><h1>Signos vitales</h1><p id="sub"></p></div>
+
+  <div class="cards">
+    <div class="card"><i class="ic" data-i="gauge"></i><small>Último IMC</small><strong id="c-imc">—</strong><em id="c-imc-f"></em></div>
+    <div class="card"><i class="ic" data-i="scale"></i><small>Peso</small><strong id="c-peso">—</strong><em>kg</em></div>
+    <div class="card"><i class="ic" data-i="gauge"></i><small>Presión arterial</small><strong id="c-pa">—</strong><em>mmHg</em></div>
+    <div class="card"><i class="ic" data-i="heartpulse"></i><small>Frecuencia cardiaca</small><strong id="c-fc">—</strong><em>lpm</em></div>
+  </div>
+
+  <section class="panel">
+    <h2>Nuevo registro</h2>
+    <form id="f" class="grid">
+      <label>Peso (kg)<input type="number" id="peso" step="0.01" min="2" max="250" required></label>
+      <label>Estatura (cm)<input type="number" id="est" step="0.1" min="40" max="230" required></label>
+      <label>Presión sistólica<input type="number" id="sis" min="50" max="220" required></label>
+      <label>Presión diastólica<input type="number" id="dia" min="30" max="140" required></label>
+      <label>Frecuencia cardiaca (lpm)<input type="number" id="fc" min="30" max="220" required></label>
+      <button type="submit">Guardar registro</button>
+    </form>
+    <p id="imc-vivo" class="aviso">Escriba el peso y la estatura para ver el IMC.</p>
+    <p id="msg" class="msg"></p>
+    <p class="aviso">El IMC se calcula como peso / estatura². En niños se interpreta por percentil según edad y sexo; consulte al pediatra.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Historial de signos vitales</h2>
+    <div id="tabla"></div>
+  </section>
+</main>
+<script src="js/comun.js"></script>
+<script>
+(async () => {
+  const ctx = await iniciar('vitales'); if (!ctx) return;
+  $('#sub').textContent = `${ctx.nino.nombre} · ${ctx.nino.edad} años`;
+  const msg = $('#msg');
+
+  // IMC en vivo: se muestra mientras se escriben el peso y la estatura.
+  const calcularIMC = () => {
+    const p = parseFloat($('#peso').value), cm = parseFloat($('#est').value);
+    if (!(p > 0) || !(cm >= 40)) { $('#imc-vivo').textContent = 'Escriba el peso y la estatura para ver el IMC.'; return; }
+    const m = cm / 100, imc = p / (m * m);
+    $('#imc-vivo').textContent = `IMC: ${imc.toFixed(2)}  (${p} kg ÷ (${m.toFixed(2)} m × ${m.toFixed(2)} m))`;
+  };
+  $('#peso').addEventListener('input', calcularIMC);
+  $('#est').addEventListener('input', calcularIMC);
+
+  async function cargar() {
+    const { registros } = await leer('vitales', { id_nino: ctx.id });
+    const u = registros[0];
+    $('#c-imc').textContent = u ? u.imc : '—';
+    $('#c-imc-f').textContent = u ? fechaCorta(u.fecha_registro) : '';
+    $('#c-peso').textContent = u ? u.peso_kg : '—';
+    $('#c-pa').textContent = u ? `${u.presion_sistolica}/${u.presion_diastolica}` : '—';
+    $('#c-fc').textContent = u ? u.frecuencia_cardiaca : '—';
+    $('#tabla').innerHTML = registros.length ? `<div class="tabla-w"><table>
+      <thead><tr><th>Fecha</th><th>Peso</th><th>Estatura</th><th>IMC</th><th>Presión</th><th>FC</th><th></th></tr></thead><tbody>
+      ${registros.map(r => `<tr><td>${fechaHora(r.fecha_registro)}</td><td>${r.peso_kg} kg</td><td>${r.estatura_cm} cm</td>
+        <td><strong>${r.imc}</strong></td><td>${r.presion_sistolica}/${r.presion_diastolica}</td><td>${r.frecuencia_cardiaca} lpm</td>
+        <td><button class="peligro" data-id="${r.id_signo}" type="button">Eliminar</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vacio">Sin registros todavía.</p>';
+  }
+  $('#tabla').addEventListener('click', async e => {
+    const b = e.target.closest('[data-id]'); if (!b || !confirm('¿Eliminar este registro?')) return;
+    await api('vitales_eliminar', { id: Number(b.dataset.id) }); cargar();
+  });
+  $('#f').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const r = await api('vitales_guardar', { id_nino: ctx.id, peso_kg: $('#peso').value, estatura_cm: $('#est').value,
+        presion_sistolica: $('#sis').value, presion_diastolica: $('#dia').value, frecuencia_cardiaca: $('#fc').value });
+      aviso(msg, `Registro guardado. IMC calculado: ${r.imc}.`); e.target.reset(); cargar();
+    } catch (err) { aviso(msg, err.message, 'err'); }
+  });
+  cargar();
+})();
+</script>
+</body>
+</html>
